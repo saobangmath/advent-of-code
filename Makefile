@@ -1,8 +1,7 @@
-.PHONY: setup login input create run run1 run2 submit submit1 submit2 day help
+.PHONY: setup login input create run submit day help
 
 YEAR ?= 2026
 DAY  ?= 1
-PART ?= 1
 
 ROOT := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 VENV := $(ROOT).venv/bin
@@ -55,34 +54,17 @@ run:
 	@if [ ! -f "$(SCRIPT)" ]; then echo "Missing $(SCRIPT). Try: make create DAY=$(DAY)"; exit 1; fi
 	@cd $(DAY_DIR) && $(PY) main.py
 
-run1:
-	@if [ ! -f "$(SCRIPT)" ]; then echo "Missing $(SCRIPT)"; exit 1; fi
-	@cd $(DAY_DIR) && $(PY) -c "from main import part1; print(part1())"
-
-run2:
-	@if [ ! -f "$(SCRIPT)" ]; then echo "Missing $(SCRIPT)"; exit 1; fi
-	@cd $(DAY_DIR) && $(PY) -c "from main import part2; print(part2())"
-
-# calls part1()/part2() directly — no need to edit main()
+# run main.py, submit last line to the next open part (1 then 2)
 submit: setup
 	@if [ ! -f "$(SCRIPT)" ]; then echo "Missing $(SCRIPT)"; exit 1; fi
-	@$(PY) $(ROOT)submit.py answer $(YEAR) $(DAY) $(PART) --run $(SCRIPT)
-
-submit1:
-	@$(MAKE) submit PART=1 YEAR=$(YEAR) DAY=$(DAY)
-
-submit2:
-	@$(MAKE) submit PART=2 YEAR=$(YEAR) DAY=$(DAY)
+	@$(PY) $(ROOT)submit.py answer $(YEAR) $(DAY) --run $(SCRIPT)
 
 help:
-	@echo "Vars: YEAR=$(YEAR) DAY=$(DAY) PART=$(PART)"
+	@echo "Vars: YEAR=$(YEAR) DAY=$(DAY)"
 	@echo ""
 	@echo "  make setup                 # venv + deps"
 	@echo "  make login                 # GitHub OAuth → save .aoc_session"
 	@echo "  make day DAY=3             # create scaffold + fetch input"
 	@echo "  make input DAY=3           # fetch input only"
 	@echo "  make run DAY=3             # run main.py as written"
-	@echo "  make run1 DAY=3            # print part1()"
-	@echo "  make run2 DAY=3            # print part2()"
-	@echo "  make submit1 DAY=3         # call part1() and submit"
-	@echo "  make submit2 DAY=3         # call part2() and submit"
+	@echo "  make submit DAY=3          # run main.py → submit next open part"

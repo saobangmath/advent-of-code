@@ -7,8 +7,9 @@ Setup once:
 Usage:
   python submit.py login
   python submit.py input 2026 3
-  python submit.py answer 2026 3 1 42
-  python submit.py answer 2026 3 2 --run 2026/d3/main.py
+  python submit.py answer 2026 3 42                 # auto-detect next part
+  python submit.py answer 2026 3 --run 2026/d3/main.py
+  python submit.py answer 2026 3 42 --part 2       # force part 2
 """
 
 from __future__ import annotations
@@ -163,6 +164,20 @@ def parse_verdict(html: str) -> str:
     return f"UNKNOWN — {text[:240]}"
 
 
+def next_part(year: int, day: int) -> int:
+    """Read the day page answer form: level 1 then 2 (part1 always before part2)."""
+    url = f"https://adventofcode.com/{year}/day/{day}"
+    r = requests.get(url, headers=headers(), timeout=30)
+    if r.status_code != 200:
+        print(f"Failed to load day page ({r.status_code})", file=sys.stderr)
+        sys.exit(1)
+    levels = re.findall(r'name="level"\s+value="([12])"', r.text)
+    if not levels:
+        print(f"No open answer form for {year} day {day} (already done?)", file=sys.stderr)
+        sys.exit(1)
+    return int(levels[0])
+
+
 def submit(year: int, day: int, part: int, answer: str, confirm: bool = True) -> str:
     if confirm:
         try:
@@ -183,38 +198,9 @@ def submit(year: int, day: int, part: int, answer: str, confirm: bool = True) ->
     return verdict
 
 
-def run_solution(script: Path, part: int | None = None) -> str:
-    """Run script, or call part1()/part2() if part is set (no need to edit main)."""
+def run_solution(script: Path) -> str:
+    """Run script as `python main.py`; last non-empty stdout line is the answer."""
     script = script.resolve()
-    if part is not None:
-        import importlib.util
-
-        fn_name = f"part{part}"
-        spec = importlib.util.spec_from_file_location("aoc_day", script)
-        if spec is None or spec.loader is None:
-            print(f"Cannot import {script}", file=sys.stderr)
-            sys.exit(1)
-        mod = importlib.util.module_from_spec(spec)
-        # so open('input.txt') inside the solution resolves correctly
-        sys.path.insert(0, str(script.parent))
-        old_cwd = Path.cwd()
-        try:
-            os.chdir(script.parent)
-            spec.loader.exec_module(mod)
-            fn = getattr(mod, fn_name, None)
-            if fn is None or not callable(fn):
-                print(f"{script} has no callable {fn_name}()", file=sys.stderr)
-                sys.exit(1)
-            result = fn()
-        finally:
-            os.chdir(old_cwd)
-            if sys.path and sys.path[0] == str(script.parent):
-                sys.path.pop(0)
-        if result is None:
-            print(f"{fn_name}() returned None", file=sys.stderr)
-            sys.exit(1)
-        return str(result).strip()
-
     proc = subprocess.run(
         [sys.executable, str(script)],
         cwd=script.parent,
@@ -239,12 +225,15 @@ def cmd_input(args: argparse.Namespace) -> None:
 def cmd_answer(args: argparse.Namespace) -> None:
     answer = args.answer
     if args.run:
-        answer = run_solution(args.run.resolve(), part=args.part)
-        print(f"Got answer from {args.run} part{args.part}(): {answer}")
+        answer = run_solution(args.run.resolve())
+        print(f"Got answer from {args.run}: {answer}")
     if answer is None:
         print("Provide answer or --run SCRIPT", file=sys.stderr)
         sys.exit(2)
-    submit(args.year, args.day, args.part, answer, confirm=not args.yes)
+    part = args.part if args.part is not None else next_part(args.year, args.day)
+    if args.part is None:
+        print(f"Next open part: {part}")
+    submit(args.year, args.day, part, answer, confirm=not args.yes)
 
 
 def main() -> None:
@@ -259,12 +248,21 @@ def main() -> None:
     input_p.add_argument("day", type=int)
     input_p.set_defaults(func=cmd_input)
 
-    ans_p = sub.add_parser("answer", help="Submit an answer")
+    ans_p = sub.add_parser("answer", help="Submit an answer (auto-detects part 1 then 2)")
     ans_p.add_argument("year", type=int)
     ans_p.add_argument("day", type=int)
-    ans_p.add_argument("part", type=int, choices=(1, 2))
     ans_p.add_argument("answer", nargs="?", help="Answer to submit")
-    ans_p.add_argument("--run", type=Path, help="Run a .py solution; use last printed line")
+    ans_p.add_argument(
+        "--part",
+        type=int,
+        choices=(1, 2),
+        help="Force part; default = next open level on the day page",
+    )
+    ans_p.add_argument(
+        "--run",
+        type=Path,
+        help="Execute script like `python main.py`; submit last printed line",
+    )
     ans_p.add_argument("-y", "--yes", action="store_true", help="Skip confirmation")
     ans_p.set_defaults(func=cmd_answer)
 
