@@ -65,7 +65,7 @@ def part2():
 
             # Spans prefix and append — split.
             left_len = prev_len - start + 1
-            return calc(start, left_len, i) + calc(prev_len + 1, length - left_len, i)
+            return calc(start, left_len, i - 1) + calc(prev_len + 1, length - left_len, i)
 
         return seed[start - 1 : start - 1 + length]
 
