@@ -1,4 +1,4 @@
-.PHONY: setup login input create run submit day help
+.PHONY: setup login input create run run-cpp submit day help
 
 YEAR ?= 2026
 DAY  ?= 1
@@ -10,6 +10,10 @@ PIP  := $(VENV)/pip
 
 DAY_DIR := $(YEAR)/d$(DAY)
 SCRIPT  := $(DAY_DIR)/main.py
+CPP_SRC := $(DAY_DIR)/main.cpp
+CPP_BIN := $(DAY_DIR)/solve
+CXX ?= c++
+CXXFLAGS ?= -O3 -std=c++17
 
 setup:
 	@test -x $(PY) || python3 -m venv $(ROOT).venv
@@ -54,6 +58,14 @@ run:
 	@if [ ! -f "$(SCRIPT)" ]; then echo "Missing $(SCRIPT). Try: make create DAY=$(DAY)"; exit 1; fi
 	@cd $(DAY_DIR) && $(PY) main.py
 
+run-cpp:
+	@if [ ! -f "$(CPP_SRC)" ]; then echo "Missing $(CPP_SRC)"; exit 1; fi
+	@if [ ! -f "$(CPP_BIN)" ] || [ "$(CPP_SRC)" -nt "$(CPP_BIN)" ]; then \
+		echo "Compiling $(CPP_SRC)..."; \
+		$(CXX) $(CXXFLAGS) -o $(CPP_BIN) $(CPP_SRC); \
+	fi
+	@cd $(DAY_DIR) && ./solve
+
 # run main.py, submit last line to the next open part (1 then 2)
 submit: setup
 	@if [ ! -f "$(SCRIPT)" ]; then echo "Missing $(SCRIPT)"; exit 1; fi
@@ -67,4 +79,5 @@ help:
 	@echo "  make day DAY=3             # create scaffold + fetch input"
 	@echo "  make input DAY=3           # fetch input only"
 	@echo "  make run DAY=3             # run main.py as written"
+	@echo "  make run-cpp DAY=10       # compile main.cpp if needed, then run it"
 	@echo "  make submit DAY=3          # run main.py → submit next open part"
